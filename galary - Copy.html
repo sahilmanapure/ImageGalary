@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Image Gallery</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #0a0a0a; color: #f0ece4; min-height: 100vh; }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 20px 40px; border-bottom: 1px solid #222;
+      background: rgba(10,10,10,0.95); position: sticky; top: 0; z-index: 100;
+    }
+    .logo { font-size: 1.8rem; font-weight: 700; color: #e8c97a; letter-spacing: 0.1em; }
+    .header-sub { font-size: 0.7rem; color: #666; letter-spacing: 0.2em; text-transform: uppercase; }
+
+    .controls { padding: 24px 40px 0; }
+    .filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .row-label { font-size: 0.65rem; color: #666; letter-spacing: 0.2em; text-transform: uppercase; margin-right: 4px; }
+
+    .flt-btn {
+      padding: 6px 16px; border-radius: 20px; border: 1px solid #333;
+      background: transparent; color: #888; font-size: 0.72rem;
+      letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: all 0.2s;
+    }
+    .flt-btn:hover { border-color: #e8c97a; color: #e8c97a; }
+    .flt-btn.active { background: #e8c97a; border-color: #e8c97a; color: #000; }
+
+    .style-btn {
+      padding: 4px 12px; border-radius: 20px; border: 1px solid #2a2a2a;
+      background: transparent; color: #666; font-size: 0.65rem;
+      letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: all 0.2s;
+    }
+    .style-btn:hover { border-color: #4a9eff; color: #4a9eff; }
+    .style-btn.active { border-color: #4a9eff; color: #4a9eff; background: rgba(74,158,255,0.1); }
+
+    .count-badge { font-size: 0.65rem; color: #555; letter-spacing: 0.15em; margin-left: auto; }
+
+    .gallery-wrap { padding: 28px 40px 80px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      position: relative; border-radius: 6px; overflow: hidden;
+      aspect-ratio: 4/3; cursor: pointer; background: #111;
+      border: 1px solid #1e1e1e;
+      transition: transform 0.35s ease, box-shadow 0.35s ease;
+      animation: fadeUp 0.5s ease both;
+    }
+    .card:hover {
+      transform: translateY(-5px) scale(1.015);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 0 1px #e8c97a44;
+    }
+    .card canvas { width: 100%; height: 100%; display: block; transition: filter 0.35s ease; }
+
+    .card-overlay {
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,0.72) 0%, transparent 55%);
+      opacity: 0; transition: opacity 0.3s;
+      display: flex; flex-direction: column; justify-content: flex-end; padding: 14px;
+    }
+    .card:hover .card-overlay { opacity: 1; }
+    .card-title { font-size: 0.88rem; font-weight: 600; color: #fff; margin-bottom: 3px; }
+    .card-cat { font-size: 0.6rem; color: #e8c97a; text-transform: uppercase; letter-spacing: 0.15em; }
+    .card-num { position: absolute; top: 10px; right: 12px; font-size: 0.6rem; color: rgba(255,255,255,0.4); }
+
+    /* Lightbox */
+    .lightbox {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(0,0,0,0.95); align-items: center; justify-content: center;
+    }
+    .lightbox.open { display: flex; }
+    .lb-inner { display: flex; flex-direction: column; align-items: center; }
+    .lb-canvas-wrap { border-radius: 6px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,0.8); }
+    .lb-canvas-wrap canvas { max-width: 82vw; max-height: 65vh; display: block; }
+    .lb-info { margin-top: 18px; text-align: center; }
+    .lb-title { font-size: 1.3rem; font-weight: 600; color: #fff; margin-bottom: 5px; }
+    .lb-cat { font-size: 0.62rem; color: #e8c97a; text-transform: uppercase; letter-spacing: 0.2em; }
+    .lb-counter { font-size: 0.62rem; color: #444; margin-top: 8px; letter-spacing: 0.1em; }
+
+    .lb-close {
+      position: fixed; top: 18px; right: 22px;
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+      color: #aaa; width: 38px; height: 38px; border-radius: 50%;
+      cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+    }
+    .lb-close:hover { border-color: #e55; color: #e55; }
+
+    .lb-nav {
+      position: fixed; top: 50%; transform: translateY(-50%);
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+      color: #fff; width: 48px; height: 48px; border-radius: 50%;
+      cursor: pointer; font-size: 1.3rem; display: flex; align-items: center; justify-content: center;
+      transition: all 0.25s;
+    }
+    .lb-nav:hover { background: #e8c97a; border-color: #e8c97a; color: #000; transform: translateY(-50%) scale(1.1); }
+    #lb-prev { left: 20px; }
+    #lb-next { right: 20px; }
+
+    .lb-hint {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      font-size: 0.6rem; color: #333; letter-spacing: 0.15em; text-transform: uppercase;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 768px) {
+      header { padding: 16px 18px; }
+      .controls { padding: 18px 18px 0; }
+      .gallery-wrap { padding: 20px 18px 60px; }
+      .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+      .lb-canvas-wrap canvas { max-width: 94vw; max-height: 55vh; }
+      #lb-prev { left: 8px; }
+      #lb-next { right: 8px; }
+    }
+
+    @media (max-width: 480px) {
+      .grid { grid-template-columns: 1fr 1fr; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">LENS</div>
+  <div class="header-sub">Visual Gallery</div>
+</header>
+
+<div class="controls">
+  <div class="filter-row">
+    <span class="row-label">Category</span>
+    <button class="flt-btn active" data-cat="all">All</button>
+    <button class="flt-btn" data-cat="nature">Nature</button>
+    <button class="flt-btn" data-cat="architecture">Architecture</button>
+    <button class="flt-btn" data-cat="portrait">Portrait</button>
+    <button class="flt-btn" data-cat="abstract">Abstract</button>
+    <span class="count-badge" id="count">12 photos</span>
+  </div>
+  <div class="filter-row">
+    <span class="row-label">Style</span>
+    <button class="style-btn active" data-style="none">Original</button>
+    <button class="style-btn" data-style="grayscale(100%)">B&W</button>
+    <button class="style-btn" data-style="sepia(80%) contrast(1.1)">Sepia</button>
+    <button class="style-btn" data-style="saturate(200%) contrast(1.15)">Vivid</button>
+    <button class="style-btn" data-style="hue-rotate(30deg) saturate(130%)">Cool</button>
+    <button class="style-btn" data-style="contrast(1.4) brightness(0.85)">Dramatic</button>
+  </div>
+</div>
+
+<div class="gallery-wrap">
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox">
+  <button class="lb-close" id="lb-close">✕</button>
+  <button class="lb-nav" id="lb-prev">&#8592;</button>
+  <div class="lb-inner">
+    <div class="lb-canvas-wrap"><canvas id="lb-canvas" width="800" height="600"></canvas></div>
+    <div class="lb-info">
+      <div class="lb-title" id="lb-title"></div>
+      <div class="lb-cat" id="lb-cat"></div>
+      <div class="lb-counter" id="lb-counter"></div>
+    </div>
+  </div>
+  <button class="lb-nav" id="lb-next">&#8594;</button>
+  <div class="lb-hint">← → arrow keys &nbsp;|&nbsp; esc to close</div>
+</div>
+
+<script>
+  const photos = [
+    { title: "Golden Hour",      cat: "nature",       colors: ["#f97316","#fb923c","#fde68a","#7c3aed","#1e1b4b"] },
+    { title: "Urban Lines",      cat: "architecture", colors: ["#1e293b","#334155","#64748b","#94a3b8","#e2e8f0"] },
+    { title: "Serene Portrait",  cat: "portrait",     colors: ["#fef3c7","#fde68a","#f59e0b","#78350f","#292524"] },
+    { title: "Fracture",         cat: "abstract",     colors: ["#7c3aed","#a855f7","#ec4899","#1e1b4b","#0f0f1a"] },
+    { title: "Forest Mist",      cat: "nature",       colors: ["#14532d","#166534","#4ade80","#bbf7d0","#f0fdf4"] },
+    { title: "Steel & Glass",    cat: "architecture", colors: ["#0369a1","#0ea5e9","#7dd3fc","#f0f9ff","#1e293b"] },
+    { title: "Gaze",             cat: "portrait",     colors: ["#881337","#be185d","#f472b6","#fce7f3","#1c1917"] },
+    { title: "Color Theory",     cat: "abstract",     colors: ["#b45309","#d97706","#f59e0b","#065f46","#1e40af"] },
+    { title: "Ocean Dawn",       cat: "nature",       colors: ["#0c4a6e","#0369a1","#38bdf8","#e0f2fe","#f0f9ff"] },
+    { title: "Brutalist Arch",   cat: "architecture", colors: ["#292524","#44403c","#78716c","#a8a29e","#d6d3d1"] },
+    { title: "In Shadow",        cat: "portrait",     colors: ["#0f172a","#1e293b","#475569","#cbd5e1","#f8fafc"] },
+    { title: "Refraction",       cat: "abstract",     colors: ["#164e63","#0891b2","#22d3ee","#f0fdff","#f97316"] },
+  ];
+
+  let currentCat = "all";
+  let currentStyle = "none";
+  let lbIndex = 0;
+  let visible = [...photos];
+
+  function drawScene(canvas, photo, filterStr) {
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const cols = photo.colors;
+
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, cols[0]);
+    bg.addColorStop(0.5, cols[1]);
+    bg.addColorStop(1, cols[2]);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    if (photo.cat === "nature") {
+      const sky = ctx.createLinearGradient(0, 0, 0, H * 0.55);
+      sky.addColorStop(0, cols[4]);
+      sky.addColorStop(1, cols[1]);
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H * 0.55);
+      const gnd = ctx.createLinearGradient(0, H * 0.55, 0, H);
+      gnd.addColorStop(0, cols[2]); gnd.addColorStop(1, cols[0]);
+      ctx.fillStyle = gnd; ctx.fillRect(0, H * 0.55, W, H);
+      const sun = ctx.createRadialGradient(W*0.65, H*0.28, 0, W*0.65, H*0.28, W*0.18);
+      sun.addColorStop(0, "rgba(255,240,180,0.95)");
+      sun.addColorStop(0.5, cols[0]+"88");
+      sun.addColorStop(1, "transparent");
+      ctx.fillStyle = sun; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = cols[4] + "cc";
+      for (let i = 0; i < 9; i++) {
+        const x = (W/9)*i + W/18;
+        const h = H*(0.22 + Math.sin(i*1.7)*0.1);
+        const w2 = W*0.025;
+        ctx.beginPath();
+        ctx.moveTo(x, H*0.55);
+        ctx.lineTo(x-w2, H*0.55-h*0.55);
+        ctx.lineTo(x-w2*0.5, H*0.55-h*0.55);
+        ctx.lineTo(x-w2*0.5, H*0.55-h);
+        ctx.lineTo(x+w2*0.5, H*0.55-h);
+        ctx.lineTo(x+w2*0.5, H*0.55-h*0.55);
+        ctx.lineTo(x+w2, H*0.55-h*0.55);
+        ctx.closePath(); ctx.fill();
+      }
+
+    } else if (photo.cat === "architecture") {
+      ctx.fillStyle = cols[2]; ctx.fillRect(0, 0, W, H*0.4);
+      const bldgs = [
+        {x:0.05,w:0.12,h:0.7,c:cols[1]},{x:0.18,w:0.08,h:0.5,c:cols[0]},
+        {x:0.27,w:0.15,h:0.8,c:cols[1]},{x:0.43,w:0.1,h:0.55,c:cols[0]},
+        {x:0.54,w:0.18,h:0.9,c:cols[2]},{x:0.73,w:0.12,h:0.65,c:cols[1]},
+        {x:0.86,w:0.14,h:0.75,c:cols[0]},
+      ];
+      bldgs.forEach(b => {
+        ctx.fillStyle = b.c;
+        ctx.fillRect(b.x*W, H-b.h*H, b.w*W-2, b.h*H);
+        ctx.fillStyle = "rgba(255,255,180,0.55)";
+        const rows = Math.floor(b.h*H/18);
+        const c2 = Math.floor(b.w*W/12);
+        for (let r=0;r<rows;r++) for (let cc=0;cc<c2;cc++)
+          if (Math.random()>0.35) ctx.fillRect(b.x*W+cc*12+3, H-b.h*H+r*18+5, 6, 9);
+      });
+      ctx.fillStyle = cols[0]; ctx.fillRect(0, H*0.88, W, H);
+
+    } else if (photo.cat === "portrait") {
+      const pbg = ctx.createRadialGradient(W*0.5,H*0.5,H*0.05,W*0.5,H*0.5,H*0.8);
+      pbg.addColorStop(0, cols[2]); pbg.addColorStop(1, cols[4]);
+      ctx.fillStyle = pbg; ctx.fillRect(0,0,W,H);
+      const vg = ctx.createRadialGradient(W/2,H/2,H*0.2,W/2,H/2,H*0.75);
+      vg.addColorStop(0,"transparent"); vg.addColorStop(1,"rgba(0,0,0,0.5)");
+      ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle = cols[3];
+      ctx.beginPath(); ctx.ellipse(W/2,H*0.38,W*0.13,H*0.17,0,0,Math.PI*2); ctx.fill();
+      ctx.fillRect(W/2-W*0.045, H*0.54, W*0.09, H*0.1);
+      ctx.beginPath(); ctx.ellipse(W/2,H*0.72,W*0.26,H*0.13,0,0,Math.PI*2); ctx.fill();
+      const rl = ctx.createRadialGradient(W*0.72,H*0.3,0,W*0.72,H*0.3,W*0.3);
+      rl.addColorStop(0,cols[1]+"55"); rl.addColorStop(1,"transparent");
+      ctx.fillStyle = rl; ctx.fillRect(0,0,W,H);
+
+    } else if (photo.cat === "abstract") {
+      [[0.2,0.3,0.5],[0.7,0.6,0.45],[0.45,0.75,0.4],[0.6,0.2,0.35]].forEach((b,i)=>{
+        const rg = ctx.createRadialGradient(b[0]*W,b[1]*H,0,b[0]*W,b[1]*H,b[2]*W);
+        rg.addColorStop(0, cols[i%cols.length]+"cc");
+        rg.addColorStop(1,"transparent");
+        ctx.fillStyle = rg; ctx.fillRect(0,0,W,H);
+      });
+      ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.lineWidth = 1;
+      for (let i=0;i<14;i++) {
+        ctx.beginPath();
+        ctx.moveTo(Math.random()*W, 0);
+        ctx.lineTo(Math.random()*W, H);
+        ctx.stroke();
+      }
+      cols.forEach(c=>{
+        for(let i=0;i<16;i++){
+          ctx.fillStyle = c+"99";
+          ctx.beginPath();
+          ctx.arc(Math.random()*W,Math.random()*H,Math.random()*8+2,0,Math.PI*2);
+          ctx.fill();
+        }
+      });
+    }
+
+    canvas.style.filter = (filterStr === "none" || !filterStr) ? "" : filterStr;
+  }
+
+  function getVisible() {
+    return currentCat === "all" ? photos : photos.filter(p => p.cat === currentCat);
+  }
+
+  function renderGrid() {
+    visible = getVisible();
+    const grid = document.getElementById("grid");
+    grid.innerHTML = "";
+    document.getElementById("count").textContent =
+      visible.length + " photo" + (visible.length !== 1 ? "s" : "");
+
+    visible.forEach((photo, i) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.style.animationDelay = (i * 0.05) + "s";
+
+      const cv = document.createElement("canvas");
+      cv.width = 400; cv.height = 300;
+      card.appendChild(cv);
+
+      const ov = document.createElement("div");
+      ov.className = "card-overlay";
+      ov.innerHTML = `<div class="card-title">${photo.title}</div><div class="card-cat">${photo.cat}</div>`;
+      card.appendChild(ov);
+
+      const num = document.createElement("div");
+      num.className = "card-num";
+      num.textContent = String(i+1).padStart(2,"0");
+      card.appendChild(num);
+
+      card.addEventListener("click", () => openLb(i));
+      grid.appendChild(card);
+      setTimeout(() => drawScene(cv, photo, currentStyle), i * 40);
+    });
+  }
+
+  function applyStyleToGrid() {
+    visible = getVisible();
+    document.querySelectorAll(".card canvas").forEach((cv, i) => {
+      if (visible[i]) drawScene(cv, visible[i], currentStyle);
+    });
+  }
+
+  function openLb(i) {
+    lbIndex = i;
+    updateLb();
+    document.getElementById("lightbox").classList.add("open");
+  }
+
+  function closeLb() {
+    document.getElementById("lightbox").classList.remove("open");
+  }
+
+  function updateLb() {
+    const photo = visible[lbIndex];
+    const cv = document.getElementById("lb-canvas");
+    cv.width = 800; cv.height = 600;
+    drawScene(cv, photo, currentStyle);
+    document.getElementById("lb-title").textContent = photo.title;
+    document.getElementById("lb-cat").textContent = photo.cat.toUpperCase();
+    document.getElementById("lb-counter").textContent = (lbIndex+1) + " / " + visible.length;
+  }
+
+  function navigate(dir) {
+    lbIndex = (lbIndex + dir + visible.length) % visible.length;
+    updateLb();
+  }
+
+  document.getElementById("lb-close").addEventListener("click", closeLb);
+  document.getElementById("lb-prev").addEventListener("click", () => navigate(-1));
+  document.getElementById("lb-next").addEventListener("click", () => navigate(1));
+  document.getElementById("lightbox").addEventListener("click", e => {
+    if (e.target === document.getElementById("lightbox")) closeLb();
+  });
+  document.addEventListener("keydown", e => {
+    if (!document.getElementById("lightbox").classList.contains("open")) return;
+    if (e.key === "ArrowLeft")  navigate(-1);
+    if (e.key === "ArrowRight") navigate(1);
+    if (e.key === "Escape")     closeLb();
+  });
+
+  document.querySelectorAll(".flt-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".flt-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentCat = btn.dataset.cat;
+      renderGrid();
+    });
+  });
+
+  document.querySelectorAll(".style-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".style-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentStyle = btn.dataset.style;
+      applyStyleToGrid();
+      if (document.getElementById("lightbox").classList.contains("open")) {
+        const lb = document.getElementById("lb-canvas");
+        lb.style.filter = currentStyle === "none" ? "" : currentStyle;
+      }
+    });
+  });
+
+  renderGrid();
+</script>
+</body>
+</html>
